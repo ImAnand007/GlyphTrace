@@ -10,9 +10,15 @@ window.GlyphTrace = (() => {
     return h > 0 ? `${String(h).padStart(2, '0')}:${core}` : core;
   }
 
-  function formatSMPTE(seconds, fps = 30) {
-    const safe = Math.max(0, Number(seconds) || 0);
-    const totalFrames = Math.floor(safe * fps);
+  const fps = 30;
+
+  function frameAt(seconds) {
+    const frames = Math.max(0, Number(seconds) || 0) * fps;
+    // Allow for rounding at exact frame boundaries (4.1 * 30 is just under 123).
+    return Math.floor(frames + 4 * Number.EPSILON * frames);
+  }
+
+  function formatSMPTE(totalFrames) {
     const ff = totalFrames % fps;
     const totalSec = Math.floor(totalFrames / fps);
     const ss = totalSec % 60;
@@ -71,16 +77,19 @@ window.GlyphTrace = (() => {
 
     // CMX 3600 EDL
     const lines = ['TITLE: GLYPHTRACE CUT LIST', 'FCM: NON-DROP FRAME', ''];
-    let rec = 0;
+    let recordIn = 0;
     shots.forEach((s, idx) => {
-      const dur = s.duration || 2;
+      const sourceIn = frameAt(s.timestamp);
+      const sourceOut = Math.max(sourceIn + 1, frameAt(s.timestamp + (s.duration || 2)));
+      // Use the same whole-frame duration on both sides of the cut.
+      const recordOut = recordIn + (sourceOut - sourceIn);
       const ev = String(idx + 1).padStart(3, '0');
       const reel = (s.fileName.replace(/[^A-Za-z0-9]/g, '').toUpperCase().slice(0, 8) || 'AX').padEnd(8, ' ');
-      lines.push(`${ev}  ${reel} V     C        ${formatSMPTE(s.timestamp)} ${formatSMPTE(s.timestamp + dur)} ${formatSMPTE(rec)} ${formatSMPTE(rec + dur)}`);
+      lines.push(`${ev}  ${reel} V     C        ${formatSMPTE(sourceIn)} ${formatSMPTE(sourceOut)} ${formatSMPTE(recordIn)} ${formatSMPTE(recordOut)}`);
       lines.push(`* FROM CLIP NAME: ${s.fileName}`);
       if (s.tags.length) lines.push(`* COMMENT: ${s.tags.join(', ')} (B:${s.brightness} W:${s.warmth} C:${s.contrast})`);
       lines.push('');
-      rec += dur;
+      recordIn = recordOut;
     });
     return { ext: 'edl', mime: 'text/plain;charset=utf-8', content: lines.join('\n') };
   }
