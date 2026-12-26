@@ -1,0 +1,10 @@
+Add-Type -AssemblyName System.Drawing
+$bmp = New-Object System.Drawing.Bitmap(320, 240)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.Clear('black')
+$font = New-Object System.Drawing.Font('Arial', 20)
+$brush = New-Object System.Drawing.SolidBrush('white')
+$g.DrawString('Test Video', $font, $brush, 100, 100)
+$bmp.Save('D:\PROJECTS\GlyphTrace\test_frame.png')
+$g.Dispose()
+$bmp.Dispose()

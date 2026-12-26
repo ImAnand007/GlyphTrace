@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#111214">
+  <title>GlyphTrace · Shot Explorer</title>
+  <link rel="icon" href="public/assets/mark.svg">
+  <link rel="preload" href="public/assets/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="public/modules/glyph-trace/styles.css">
+  <script defer src="public/modules/glyph-trace/edlExporter.js"></script>
+  <script defer src="public/modules/glyph-trace/icons.js"></script>
+  <script defer src="public/modules/glyph-trace/indexer.worker.js"></script>
+  <script defer src="public/modules/glyph-trace/clusterScene.js"></script>
+  <script defer src="public/modules/glyph-trace/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="public/assets/mark.svg" alt=""><h1>GlyphTrace</h1></div>
+    <div class="project">
+      <button id="project-toggle" class="plain" aria-expanded="false" aria-controls="project-menu"><span id="project-name">Sample project</span><i data-icon="down"></i></button>
+      <div id="project-menu" class="menu" hidden>
+        <button id="new-project"><i data-icon="plus"></i>New project</button>
+        <button id="sample"><i data-icon="film"></i>Open sample project</button>
+      </div>
+    </div>
+    <div class="actions">
+      <div class="local" title="Your videos stay on this device"><span></span>Local only</div>
+      <button id="help" class="icon-btn" title="Help and shortcuts (?)" aria-label="Help and shortcuts"><i data-icon="help"></i></button>
+      <button id="gt-export-top" class="btn" aria-label="Export cut list"><i data-icon="download"></i><span>Export cut list</span></button>
+      <button id="gt-load-video" class="btn primary" aria-label="Import videos"><i data-icon="upload"></i><span>Import<span class="full-label"> videos</span></span></button>
+      <input type="file" id="gt-video-input" accept="video/*,.mov,.mkv,.m4v,.avi" multiple hidden>
+    </div>
+  </header>
+  <main>
+    <button class="scrim" id="dismiss-sidebar" aria-label="Close sidebar" tabindex="-1" hidden></button>
+    <aside id="sidebar" aria-label="Media and filters">
+      <div class="sidebar-scroll">
+        <section class="sources">
+          <div class="section-head">
+            <h2><i data-icon="film"></i>Media sources<span class="count" id="source-count">3</span></h2>
+            <button id="add-file" class="icon-btn" title="Add videos" aria-label="Add videos"><i data-icon="plus"></i></button>
+            <button id="close-sidebar" class="icon-btn mobile" aria-label="Close sidebar"><i data-icon="close"></i></button>
+          </div>
+          <div id="gt-file-list"></div>
+          <div class="sampling">
+            <label for="gt-interval">Frame interval</label>
+            <div class="select">
+              <select id="gt-interval" title="Sampling interval for new videos"></select><i data-icon="down"></i>
+            </div>
+          </div>
+          <div id="gt-progress-container" hidden>
+            <div class="progress-row"><span id="gt-progress-label"></span><button id="gt-stop-index" class="text-btn">Stop</button></div>
+            <progress id="progress" max="100" value="0"></progress>
+          </div>
+          <button id="gt-start-index" class="btn" hidden>Resume indexing</button>
+        </section>
+        <section class="filters">
+          <div class="section-head">
+            <h2><i data-icon="sliders"></i>Visual filters</h2>
+            <button class="text-btn" id="gt-clear-filters"><i data-icon="reset"></i>Reset</button>
+          </div>
+          <div id="ranges"></div>
+        </section>
+        <section class="axis-settings">
+          <div class="section-head">
+            <h2><i data-icon="axis"></i>Galaxy axes</h2>
+            <button role="switch" aria-checked="false" aria-label="Show galaxy axes" id="gt-toggle-axes"></button>
+          </div>
+          <div class="legend">
+            <div><b>X</b>Brightness<span>Dark to light</span></div>
+            <div><b>Y</b>Warmth<span>Cool to warm</span></div>
+            <div><b>Z</b>Contrast<span>Low to high</span></div>
+          </div>
+        </section>
+      </div>
+      <button class="sidebar-foot plain" id="shortcuts"><i data-icon="keyboard"></i>Keyboard shortcuts<kbd>?</kbd></button>
+    </aside>
+    <div class="workspace">
+      <section class="viewer" id="gt-viewport" aria-label="Shot explorer">
+        <div class="toolbar">
+          <div class="toolbar-main">
+            <button class="btn mobile" id="open-sidebar" aria-label="Media sources and filters" aria-controls="sidebar" aria-expanded="false"><i data-icon="sliders"></i></button>
+            <div class="search" role="search">
+              <i data-icon="search"></i>
+              <input id="gt-text-filter" type="text" autocomplete="off" spellcheck="false" aria-label="Search shots" placeholder="Search shots, tags, or filenames…">
+              <kbd>/</kbd>
+              <button class="icon-btn" id="clear-search" aria-label="Clear search" hidden><i data-icon="close"></i></button>
+            </div>
+            <div class="views" role="group" aria-label="Shot view">
+              <button id="galaxy-view" aria-label="Galaxy view" aria-pressed="true" title="Galaxy view (G)"><i data-icon="orbit"></i><span>Galaxy</span></button>
+              <button id="grid-view" aria-label="Grid view" aria-pressed="false" title="Grid view (G)"><i data-icon="grid"></i><span>Grid</span></button>
+            </div>
+          </div>
+          <div class="toolbar-sub">
+            <div id="gt-mood-chips" role="group" aria-label="Filter by mood">
+              <button data-query="" aria-pressed="true">All shots</button>
+              <button data-query="bright"><i data-icon="sun"></i>Bright</button>
+              <button data-query="dark"><i data-icon="moon"></i>Dark</button>
+              <button data-query="warm"><i data-icon="flame"></i>Warm</button>
+              <button data-query="cool"><i data-icon="snow"></i>Cool</button>
+              <button data-query="high-contrast"><i data-icon="contrast"></i>High contrast</button>
+            </div>
+            <span id="gt-stats-pill" role="status"></span>
+          </div>
+        </div>
+        <div id="gt-cluster-container" class="scene">
+          <canvas id="space" aria-hidden="true"></canvas>
+          <div id="cloud"></div>
+        </div>
+        <div id="grid" hidden></div>
+        <div id="empty" class="empty" hidden>
+          <i data-icon="search"></i>
+          <h2 id="empty-title"></h2><p id="empty-description"></p>
+          <button id="empty-action" class="btn primary"></button>
+        </div>
+        <div class="view-foot">
+          <div class="hints">
+            <span><i data-icon="mouse"></i>Drag to orbit</span>
+            <span><i data-icon="wheel"></i>Scroll to zoom</span>
+            <span><i data-icon="pin"></i>Click to pin</span>
+          </div>
+          <div class="navigation">
+            <div class="zoom">
+              <button class="icon-btn" id="zoom-out" title="Zoom out (−)" aria-label="Zoom out"><i data-icon="minus"></i></button>
+              <button id="zoom-level" title="Reset zoom" aria-label="Reset zoom">100%</button>
+              <button class="icon-btn" id="zoom-in" title="Zoom in (+)" aria-label="Zoom in"><i data-icon="plus"></i></button>
+            </div>
+            <button id="gt-reset-cam" class="icon-btn" title="Reset view (R)" aria-label="Reset view"><i data-icon="focus"></i></button>
+            <button id="expand" class="icon-btn" title="Expand view (F)" aria-label="Expand view" aria-pressed="false"><i data-icon="expand"></i></button>
+          </div>
+        </div>
+      </section>
+      <section id="tray" aria-label="Pinned shots">
+        <div class="section-head">
+          <h2><i data-icon="pin"></i>Pinned shots<span class="count" id="gt-pin-count">0</span></h2>
+          <div class="tray-actions">
+            <button id="play-sequence" class="text-btn" title="Preview pinned shots in order"><i data-icon="play"></i>Play all</button>
+            <button id="gt-clear-pins" class="text-btn">Clear all</button>
+            <button id="collapse" class="icon-btn" aria-label="Collapse filmstrip" aria-expanded="true" aria-controls="gt-filmstrip"><i data-icon="down"></i></button>
+          </div>
+        </div>
+        <div id="gt-filmstrip"></div>
+      </section>
+    </div>
+  </main>
+  <div id="gt-drop-overlay" hidden><i data-icon="upload"></i>Drop videos to import</div>
+  <dialog id="preview" aria-labelledby="preview-title">
+    <div class="dialog-head"><h2 id="preview-title"></h2><button class="icon-btn" data-close aria-label="Close preview"><i data-icon="close"></i></button></div>
+    <div class="screen">
+      <video id="gt-video-player" playsinline controls hidden></video>
+      <div id="still"></div>
+    </div>
+    <div class="playback">
+      <button id="previous" class="icon-btn" title="Previous shot" aria-label="Previous shot"><i data-icon="previous"></i></button>
+      <button id="play" class="icon-btn" aria-label="Play"><i data-icon="play"></i></button>
+      <button id="next" class="icon-btn" title="Next shot" aria-label="Next shot"><i data-icon="next"></i></button>
+      <span id="shot-position"></span><span id="time"></span>
+      <button id="preview-pin" class="btn"><i data-icon="pin"></i><span>Pin</span></button>
+    </div>
+    <div id="shot-info"></div>
+  </dialog>
+  <dialog id="gt-export-modal" aria-labelledby="export-title">
+    <div class="dialog-head"><h2 id="export-title">Export cut list</h2><button class="icon-btn" data-close aria-label="Close export"><i data-icon="close"></i></button></div>
+    <p>Choose which shots to include in your cut list.</p>
+    <div class="radio-set">
+      <label><input type="radio" name="scope" value="pinned" checked>Pinned shots <span id="gt-scope-pinned"></span></label>
+      <label><input type="radio" name="scope" value="filtered">Matching shots <span id="gt-scope-filtered"></span></label>
+    </div>
+    <div id="gt-format-grid" role="group" aria-label="File format">
+      <button data-format="edl" aria-pressed="true">EDL<small>CMX 3600</small></button>
+      <button data-format="csv" aria-pressed="false">CSV<small>Spreadsheet</small></button>
+      <button data-format="json" aria-pressed="false">JSON<small>Full data</small></button>
+    </div>
+    <p id="format-note">EDL uses 30 fps non-drop timecode.</p>
+    <div class="dialog-foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="gt-confirm-export"><i data-icon="download"></i>Download</button></div>
+  </dialog>
+  <dialog id="guide" aria-labelledby="help-title">
+    <div class="dialog-head"><h2 id="help-title">Using GlyphTrace</h2><button class="icon-btn" data-close aria-label="Close help"><i data-icon="close"></i></button></div>
+    <p>Import or drop videos to replace the sample stills. Set the frame interval before importing. GlyphTrace analyzes up to 120 frames per video on this device. Reloading clears your session.</p>
+    <p>Drag to orbit, Shift-drag to pan, or pinch to zoom. Select a source to isolate it. Search by filename or traits like “warm” and “dark”.</p>
+    <p>Click a shot to pin it. Double-click to preview, or use its play button. On a touchscreen, tap a Galaxy shot to preview and pin it from there. Drag pinned shots into order before exporting.</p>
+    <h3>Keyboard shortcuts</h3>
+    <dl>
+      <div><dt>Search shots</dt><dd><kbd>/</kbd></dd></div>
+      <div><dt>Galaxy or grid</dt><dd><kbd>G</kbd></dd></div>
+      <div><dt>Reset view</dt><dd><kbd>R</kbd></dd></div>
+      <div><dt>Expand view</dt><dd><kbd>F</kbd></dd></div>
+      <div><dt>Preview focused shot</dt><dd><kbd>Space</kbd></dd></div>
+      <div><dt>Move focused pin</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd></div>
+      <div><dt>Close or exit</dt><dd><kbd>Esc</kbd></dd></div>
+    </dl>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirm-title">
+    <div class="dialog-head"><h2 id="confirm-title"></h2></div>
+    <p id="confirm-body"></p>
+    <div class="dialog-foot"><button class="btn" data-close>Cancel</button><button class="btn primary" id="proceed">Continue</button></div>
+  </dialog>
+  <div id="gt-toast" role="status" hidden></div>
+  <noscript>Enable JavaScript to use GlyphTrace.</noscript>
+</body>
+</html>
